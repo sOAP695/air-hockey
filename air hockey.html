@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>АЭРОХОККЕЙ | НОРМАЛЬНЫЙ ФОН</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(circle at 20% 40%, #1a0b2e, #2a0a3a);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', monospace;
+            touch-action: manipulation;
+            overflow: hidden;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+        }
+        .game-container {
+            background: rgba(255, 20, 147, 0.08);
+            border-radius: 48px;
+            padding: 20px;
+            box-shadow: 0 0 50px rgba(255, 105, 180, 0.3);
+            position: relative;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            border-radius: 32px;
+            box-shadow: 0 20px 30px rgba(0, 0, 0, 0.5), 0 0 0 3px #ff66b2, 0 0 0 6px #b30059;
+            cursor: none;
+            touch-action: none;
+            width: 100%;
+            height: auto;
+            background: #150a22;
+        }
+        /* главное меню с сеткой */
+        .menu-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 30% 20%, #1f0a30, #14051f);
+            backdrop-filter: blur(4px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            flex-direction: column;
+            gap: 25px;
+        }
+        .grid-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0.45;
+        }
+        .menu-panel {
+            background: #1e0a2ecc;
+            border: 2px solid #ff66c0;
+            border-radius: 60px;
+            padding: 30px 40px;
+            text-align: center;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 0 50px #ff33aa55;
+            position: relative;
+            z-index: 2;
+        }
+        .menu-panel h1 {
+            font-size: 3rem;
+            margin: 0 0 15px 0;
+            background: linear-gradient(135deg, #ff88dd, #ff44aa);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .menu-buttons {
+            display: flex;
+            gap: 25px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+        button {
+            background: #ff44aa22;
+            border: 2px solid #ff66cc;
+            color: #ffccff;
+            font-size: 1.5rem;
+            font-weight: bold;
+            padding: 12px 28px;
+            border-radius: 60px;
+            backdrop-filter: blur(4px);
+            cursor: pointer;
+            transition: 0.2s;
+            font-family: monospace;
+        }
+        button:hover {
+            background: #ff44aa;
+            color: #1a0420;
+            box-shadow: 0 0 25px #ff66cc;
+            transform: scale(1.02);
+        }
+        .difficulty-panel {
+            margin-top: 25px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 60px;
+            padding: 12px 20px;
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            border: 1px solid #ff88dd;
+        }
+        .difficulty-panel span {
+            color: #ffbbee;
+            font-size: 1.2rem;
+        }
+        .difficulty-btn {
+            font-size: 1rem;
+            padding: 6px 20px;
+            background: #2a0a3e;
+        }
+        .difficulty-btn.active {
+            background: #ff44aa;
+            color: #1a0420;
+            border-color: white;
+            box-shadow: 0 0 15px #ff66cc;
+        }
+        .pause-menu {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #1e0a2ee6;
+            backdrop-filter: blur(16px);
+            border-radius: 48px;
+            padding: 20px 35px;
+            text-align: center;
+            border: 2px solid #ff66cc;
+            z-index: 200;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .pause-menu button {
+            font-size: 1.2rem;
+            padding: 8px 22px;
+        }
+        .hidden {
+            display: none;
+        }
+        @media (max-width: 700px) {
+            button { font-size: 1rem; padding: 8px 20px; }
+            .menu-panel h1 { font-size: 2rem; }
+            .difficulty-btn { font-size: 0.7rem; padding: 4px 12px; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="menu" class="menu-overlay">
+    <canvas id="gridCanvas" class="grid-canvas"></canvas>
+    <div class="menu-panel">
+        <h1>✨ АЭРОХОККЕЙ ✨</h1>
+        <div class="menu-buttons">
+            <button id="pvpBtn">👥 ДВОИХ (PvP)</button>
+            <button id="aiBtn">🤖 ПРОТИВ AI</button>
+        </div>
+        <div class="difficulty-panel" id="difficultyPanel">
+            <span>🎚️ СЛОЖНОСТЬ AI:</span>
+            <button id="easyDiff" class="difficulty-btn" data-diff="easy">😴 ЛЁГКИЙ</button>
+            <button id="midDiff" class="difficulty-btn active" data-diff="medium">⚡ СРЕДНИЙ</button>
+            <button id="hardDiff" class="difficulty-btn" data-diff="hard">💀 СЛОЖНЫЙ</button>
+        </div>
+        <div style="margin-top: 20px; font-size: 0.8rem; color: #ffaaff;">⬅️ левая сторона – игрок 1 | ➡️ правая сторона – игрок 2 / AI</div>
+    </div>
+</div>
+
+<div id="pausePanel" class="pause-menu hidden">
+    <button id="resumeBtn">▶️ Продолжить</button>
+    <button id="exitToMenuBtn">🏠 Выйти в меню</button>
+</div>
+
+<canvas id="gameCanvas" width="1000" height="600"></canvas>
+
+<script>
+    (function(){
+        // ------ СЕТКА МЕНЮ (работает на весь экран) ------
+        const gridCanvas = document.getElementById('gridCanvas');
+        const gridCtx = gridCanvas.getContext('2d');
+        function resizeGrid() {
+            gridCanvas.width = window.innerWidth;
+            gridCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeGrid);
+        resizeGrid();
+        let gridOffset = 0;
+        function drawAnimatedGrid() {
+            if(!gridCanvas || gridCanvas.width === 0) return;
+            gridCtx.clearRect(0, 0, gridCanvas.width, gridCanvas.height);
+            const step = 55;
+            gridOffset = (gridOffset + 0.2) % step;
+            gridCtx.beginPath();
+            gridCtx.strokeStyle = "#ff66cc";
+            gridCtx.lineWidth = 1.2;
+            gridCtx.shadowBlur = 3;
+            gridCtx.shadowColor = "#ff44aa";
+            for(let x = gridOffset; x < gridCanvas.width; x += step){
+                gridCtx.beginPath();
+                gridCtx.moveTo(x, 0);
+                gridCtx.lineTo(x, gridCanvas.height);
+                gridCtx.stroke();
+            }
+            for(let y = gridOffset; y < gridCanvas.height; y += step){
+                gridCtx.beginPath();
+                gridCtx.moveTo(0, y);
+                gridCtx.lineTo(gridCanvas.width, y);
+                gridCtx.stroke();
+            }
+            requestAnimationFrame(drawAnimatedGrid);
+        }
+        drawAnimatedGrid();
+
+        // ------ ОСНОВНАЯ ИГРА ------
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let w = 1000, h = 600;
+        canvas.width = w; canvas.height = h;
+
+        let gameMode = null;
+        let leftScore = 0, rightScore = 0;
+        const WIN_SCORE = 5;
+        let gameActive = true;
+        let winner = null;
+        let paused = false;
+
+        let aiDifficulty = "medium";
+        let aiSpeed = 0.07;
+        function updateAISpeed() {
+            if(aiDifficulty === "easy") aiSpeed = 0.033;
+            else if(aiDifficulty === "medium") aiSpeed = 0.07;
+            else aiSpeed = 0.12;
+        }
+        updateAISpeed();
+
+        let puck = { x: w/2, y: h/2, vx: 0, vy: 0, radius: 10 };
+        let leftPaddle = { x: 35, y: h/2 - 45, w: 12, h: 90 };
+        let rightPaddle = { x: w - 47, y: h/2 - 45, w: 12, h: 90 };
+
+        let mouseX = w/2, mouseY = h/2;
+        let webParticles = [];
+        for(let i=0;i<35;i++){
+            webParticles.push({
+                x: Math.random() * w, y: Math.random() * h,
+                vx: (Math.random() - 0.5)*0.4, vy: (Math.random() - 0.5)*0.4
+            });
+        }
+        let floatingDust = [];
+        for(let i=0;i<60;i++){
+            floatingDust.push({
+                x: Math.random()*w, y: Math.random()*h, rad: 1+Math.random()*4,
+                dx: (Math.random()-0.5)*0.2, dy: (Math.random()-0.5)*0.15, alpha: 0.3+Math.random()*0.5
+            });
+        }
+
+        function resetRound() {
+            puck.x = w/2; puck.y = h/2;
+            let angle = Math.random() * Math.PI * 2;
+            let speed = 4.5;
+            puck.vx = Math.cos(angle) * speed;
+            puck.vy = Math.sin(angle) * speed;
+            if(Math.random() > 0.5) puck.vx = -puck.vx;
+            leftPaddle.y = h/2 - leftPaddle.h/2;
+            rightPaddle.y = h/2 - rightPaddle.h/2;
+        }
+
+        function resetGame() {
+            leftScore = 0; rightScore = 0;
+            winner = null; gameActive = true; paused = false;
+            document.getElementById('pausePanel').classList.add('hidden');
+            resetRound();
+        }
+
+        function handleCollisions() {
+            if(!gameActive || paused) return;
+            if(puck.y - puck.radius <= 0) { puck.y = puck.radius; puck.vy = -puck.vy; }
+            if(puck.y + puck.radius >= h) { puck.y = h - puck.radius; puck.vy = -puck.vy; }
+
+            if(puck.x - puck.radius <= 0) {
+                rightScore++;
+                if(rightScore >= WIN_SCORE){ gameActive=false; winner='right'; }
+                else resetRound();
+                return;
+            }
+            if(puck.x + puck.radius >= w) {
+                leftScore++;
+                if(leftScore >= WIN_SCORE){ gameActive=false; winner='left'; }
+                else resetRound();
+                return;
+            }
+
+            let l = leftPaddle;
+            if(puck.x - puck.radius <= l.x + l.w && puck.x + puck.radius >= l.x && puck.y + puck.radius >= l.y && puck.y - puck.radius <= l.y + l.h){
+                puck.x = l.x + l.w + puck.radius;
+                let hit = (puck.y - l.y)/l.h;
+                let angle = (hit-0.5)*Math.PI*0.85;
+                let spd = Math.hypot(puck.vx, puck.vy)+0.9;
+                if(spd>13) spd=13;
+                puck.vx = Math.cos(angle)*spd; puck.vy = Math.sin(angle)*spd;
+                if(puck.vx<0) puck.vx = Math.abs(puck.vx);
+            }
+            let r = rightPaddle;
+            if(puck.x + puck.radius >= r.x && puck.x - puck.radius <= r.x + r.w && puck.y + puck.radius >= r.y && puck.y - puck.radius <= r.y + r.h){
+                puck.x = r.x - puck.radius;
+                let hit = (puck.y - r.y)/r.h;
+                let angle = (hit-0.5)*Math.PI*0.85;
+                let spd = Math.hypot(puck.vx, puck.vy)+0.9;
+                if(spd>13) spd=13;
+                puck.vx = Math.cos(angle)*spd; puck.vy = Math.sin(angle)*spd;
+                if(puck.vx>0) puck.vx = -Math.abs(puck.vx);
+            }
+        }
+
+        function updatePhysics() {
+            if(!gameActive || paused) return;
+            puck.x += puck.vx; puck.y += puck.vy;
+            handleCollisions();
+            leftPaddle.y = Math.min(Math.max(leftPaddle.y, 8), h - leftPaddle.h - 8);
+            rightPaddle.y = Math.min(Math.max(rightPaddle.y, 8), h - rightPaddle.h - 8);
+        }
+
+        function updateAI() {
+            if(gameMode !== 'ai' || !gameActive || paused) return;
+            let targetY = puck.y - rightPaddle.h/2;
+            let diff = targetY - rightPaddle.y;
+            rightPaddle.y += diff * aiSpeed;
+            rightPaddle.y = Math.min(Math.max(rightPaddle.y, 8), h - rightPaddle.h - 8);
+        }
+
+        function onMouseMove(e){
+            const rect = canvas.getBoundingClientRect();
+            let mouseCanvasX = (e.clientX - rect.left) * (canvas.width/rect.width);
+            let mouseCanvasY = (e.clientY - rect.top) * (canvas.height/rect.height);
+            mouseX = mouseCanvasX; mouseY = mouseCanvasY;
+            if(!paused && gameActive){
+                if(mouseCanvasX < canvas.width/2) leftPaddle.y = mouseCanvasY - leftPaddle.h/2;
+                else if(gameMode === 'pvp') rightPaddle.y = mouseCanvasY - rightPaddle.h/2;
+            }
+        }
+
+        function onTouchMove(e){
+            e.preventDefault();
+            if(paused) return;
+            const rect = canvas.getBoundingClientRect();
+            for(let i=0;i<e.touches.length;i++){
+                let touch = e.touches[i];
+                let tx = (touch.clientX - rect.left) * (canvas.width/rect.width);
+                let ty = (touch.clientY - rect.top) * (canvas.height/rect.height);
+                mouseX = tx; mouseY = ty;
+                if(tx < canvas.width/2) leftPaddle.y = ty - leftPaddle.h/2;
+                else if(gameMode === 'pvp') rightPaddle.y = ty - rightPaddle.h/2;
+            }
+        }
+        canvas.addEventListener('mousemove', onMouseMove);
+        canvas.addEventListener('touchmove', onTouchMove, {passive:false});
+        canvas.addEventListener('touchstart', (e)=>e.preventDefault());
+
+        const pausePanel = document.getElementById('pausePanel');
+        function setPause(state){
+            if(!gameActive) return;
+            paused = state;
+            if(paused) pausePanel.classList.remove('hidden');
+            else pausePanel.classList.add('hidden');
+        }
+        document.getElementById('resumeBtn').onclick = ()=> setPause(false);
+        document.getElementById('exitToMenuBtn').onclick = ()=>{
+            setPause(false);
+            gameMode = null;
+            document.getElementById('menu').style.display = 'flex';
+        };
+        canvas.addEventListener('click', (e)=>{
+            const rect = canvas.getBoundingClientRect();
+            let cx = (e.clientX - rect.left)*(canvas.width/rect.width);
+            let cy = (e.clientY - rect.top)*(canvas.height/rect.height);
+            if(!gameMode || !gameActive) return;
+            if(cx > w-60 && cy < 45 && !winner) setPause(!paused);
+        });
+
+        // эффект паутины
+        function updateWeb(){
+            for(let p of webParticles){
+                let dx = mouseX - p.x, dy = mouseY - p.y;
+                let dist = Math.hypot(dx,dy);
+                if(dist < 80){
+                    let force = (80-dist)/80;
+                    p.vx += dx*0.012*force;
+                    p.vy += dy*0.012*force;
+                }
+                p.vx *= 0.98; p.vy *= 0.98;
+                p.x += p.vx; p.y += p.vy;
+                if(p.x<0) p.x=w; if(p.x>w) p.x=0;
+                if(p.y<0) p.y=h; if(p.y>h) p.y=0;
+            }
+        }
+
+        function drawGradientBackground(){
+            let grad = ctx.createLinearGradient(0,0,w*0.8,h);
+            grad.addColorStop(0,"#3a0b4a"); grad.addColorStop(0.5,"#8a2f6e"); grad.addColorStop(1,"#d43b88");
+            ctx.fillStyle=grad; ctx.fillRect(0,0,w,h);
+            for(let d of floatingDust){
+                d.x+=d.dx; d.y+=d.dy;
+                if(d.x<-20) d.x=w+20; if(d.x>w+20) d.x=-20;
+                if(d.y<-20) d.y=h+20; if(d.y>h+20) d.y=-20;
+                ctx.beginPath(); ctx.arc(d.x,d.y,d.rad,0,Math.PI*2);
+                ctx.fillStyle = `rgba(255,140,200,${d.alpha*0.5})`; ctx.fill();
+            }
+        }
+
+        function drawWeb(){
+            for(let i=0;i<webParticles.length;i++){
+                let p1 = webParticles[i];
+                for(let j=i+1;j<webParticles.length;j++){
+                    let p2 = webParticles[j];
+                    let dist = Math.hypot(p1.x-p2.x, p1.y-p2.y);
+                    if(dist<60){
+                        ctx.beginPath(); ctx.moveTo(p1.x,p1.y); ctx.lineTo(p2.x,p2.y);
+                        ctx.strokeStyle=`rgba(255,100,200,${0.3*(1-dist/60)})`;
+                        ctx.lineWidth=1.2; ctx.stroke();
+                    }
+                }
+                let dToMouse = Math.hypot(p1.x-mouseX, p1.y-mouseY);
+                if(dToMouse<80){
+                    ctx.beginPath(); ctx.moveTo(p1.x,p1.y); ctx.lineTo(mouseX,mouseY);
+                    ctx.strokeStyle=`rgba(255,140,220,0.5)`; ctx.lineWidth=1.5; ctx.stroke();
+                }
+            }
+        }
+
+        function drawGame() {
+            drawGradientBackground();
+            drawWeb();
+            ctx.shadowBlur=6; ctx.shadowColor="#ff44aa";
+            ctx.fillStyle="#ff33aa"; ctx.fillRect(leftPaddle.x,leftPaddle.y,leftPaddle.w,leftPaddle.h);
+            ctx.fillRect(rightPaddle.x,rightPaddle.y,rightPaddle.w,rightPaddle.h);
+            ctx.fillStyle="#ffe0ff"; ctx.shadowBlur=12;
+            ctx.beginPath(); ctx.arc(puck.x,puck.y,puck.radius,0,Math.PI*2); ctx.fill();
+            ctx.fillStyle="#ff66cc"; ctx.beginPath(); ctx.arc(puck.x,puck.y,puck.radius-2,0,Math.PI*2); ctx.fill();
+            ctx.shadowBlur=0;
+            ctx.font="bold 40monospace"; ctx.fillStyle="#ffe6ff"; ctx.fillText(`${leftScore}`,w/2-65,60); ctx.fillText(`${rightScore}`,w/2+40,60);
+            ctx.font="bold 16monospace"; ctx.fillStyle="#ffbbee";
+            ctx.fillText(gameMode==='ai'?`🤖 AI [${aiDifficulty.toUpperCase()}]`:"👤 ИГРОК 2", rightPaddle.x-28,32);
+            ctx.fillText("👤 ИГРОК 1", leftPaddle.x+5,35);
+            ctx.fillStyle="#ffccaa"; ctx.font="14px monospace";
+            ctx.fillText(winner ? "🏁 МЕНЮ" : "⏸ ПАУЗА", w-65, 28);
+            if(winner){
+                ctx.font = "bold 32monospace"; ctx.fillStyle = "#ffffaa";
+                let winText = winner==='left'? "🏆 ЛЕВЫЙ ПОБЕДИЛ! → меню" : "🏆 ПРАВЫЙ ПОБЕДИЛ! → меню";
+                ctx.fillText(winText, w/2-ctx.measureText(winText).width/2, h/2-80);
+                // кнопка выхода в меню прямо на канвасе
+                ctx.fillStyle="#ff66cc"; ctx.fillRect(w/2-80, h/2+20, 160, 45);
+                ctx.fillStyle="#1a0420"; ctx.font="bold 20monospace";
+                ctx.fillText("🏠 МЕНЮ", w/2-48, h/2+52);
+            }
+        }
+
+        // ----- обработка клика по кнопке "МЕНЮ" после победы
+        canvas.addEventListener('click', (e)=>{
+            if(!winner) return;
+            const rect = canvas.getBoundingClientRect();
+            let cx = (e.clientX - rect.left)*(canvas.width/rect.width);
+            let cy = (e.clientY - rect.top)*(canvas.height/rect.height);
+            if(cx > w/2-80 && cx < w/2+80 && cy > h/2+20 && cy < h/2+65){
+                gameMode = null;
+                document.getElementById('menu').style.display = 'flex';
+                winner = null;
+                gameActive = true;
+                resetGame();
+            }
+        });
+
+        // авто-выход в меню через 2 секунды после победы
+        let winTimeout = null;
+        function checkWinAutoMenu(){
+            if(winner && !winTimeout){
+                winTimeout = setTimeout(()=>{
+                    if(winner){
+                        gameMode = null;
+                        document.getElementById('menu').style.display = 'flex';
+                        winner = null;
+                        resetGame();
+                    }
+                    winTimeout = null;
+                }, 2000);
+            } else if(!winner && winTimeout){
+                clearTimeout(winTimeout);
+                winTimeout = null;
+            }
+        }
+
+        // ------ МЕНЮ + СЛОЖНОСТЬ ------
+        const menuDiv = document.getElementById('menu');
+        const pvpBtn = document.getElementById('pvpBtn');
+        const aiBtn = document.getElementById('aiBtn');
+        const easyBtn = document.getElementById('easyDiff');
+        const midBtn = document.getElementById('midDiff');
+        const hardBtn = document.getElementById('hardDiff');
+
+        function setDifficulty(level){
+            aiDifficulty = level;
+            updateAISpeed();
+            document.querySelectorAll('.difficulty-btn').forEach(btn=>btn.classList.remove('active'));
+            if(level==='easy') easyBtn.classList.add('active');
+            if(level==='medium') midBtn.classList.add('active');
+            if(level==='hard') hardBtn.classList.add('active');
+        }
+        easyBtn.onclick = ()=> setDifficulty('easy');
+        midBtn.onclick = ()=> setDifficulty('medium');
+        hardBtn.onclick = ()=> setDifficulty('hard');
+
+        function startGame(mode){
+            gameMode = mode;
+            resetGame();
+            paused = false;
+            winner = null;
+            if(winTimeout) clearTimeout(winTimeout);
+            winTimeout = null;
+            menuDiv.style.display = 'none';
+            pausePanel.classList.add('hidden');
+        }
+        pvpBtn.onclick = ()=> startGame('pvp');
+        aiBtn.onclick = ()=> startGame('ai');
+
+        function gameLoop(){
+            if(gameMode && !paused){
+                if(gameMode === 'ai') updateAI();
+                updatePhysics();
+            }
+            updateWeb();
+            drawGame();
+            checkWinAutoMenu();
+            requestAnimationFrame(gameLoop);
+        }
+        gameLoop();
+        canvas.style.cursor = 'none';
+    })();
+</script>
+</body>
+</html>
